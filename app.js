@@ -3,7 +3,7 @@
 (function () {
 "use strict";
 
-const APP_VERSION = "2.10.9";
+const APP_VERSION = "2.10.10";
 const GEST = 283, SECADO = 60, ESPERA = 45;
 const COLS = ["animales", "eventos", "entregas", "calidad", "liquidaciones", "gastos", "potreros", "ocupaciones", "config", "fotos"];
 const S = { animales: [], eventos: [], entregas: [], calidad: [], liquidaciones: [], gastos: [], potreros: [], ocupaciones: [], config: [] };
@@ -608,7 +608,9 @@ function vMas() {
     <div class="panel stack"><h2>Datos de ejemplo</h2>
       ${nEj ? `<p class="muted">Hay ${nEj} registros de ejemplo mezclados con los suyos.</p><button class="btn ghost" id="mBorrarEj" type="button">Borrar datos de ejemplo</button>` : `<p class="muted">Cargue una finca de ejemplo para ver cómo funciona la app.</p><button class="btn ghost" id="mCargarEj" type="button">Cargar datos de ejemplo</button>`}
     </div>
-    <p class="small muted" style="text-align:center">Hato Claro versión ${APP_VERSION}</p>`;
+    <p class="small muted" style="text-align:center">Hato Claro versión ${APP_VERSION}</p>
+    ${"serviceWorker" in navigator ? `<button class="btn ghost" type="button" id="mUpd">Buscar actualización</button>` : ""}`;
+  const bu = $("#mUpd"); if (bu) bu.onclick = buscarActualizacion;
   $("#fFinca").onsubmit = async (e) => { e.preventDefault(); await save("config", { ...c, nombre: $("#cNombre").value.trim(), precioLitro: pint($("#cPrecio").value), comprador: $("#cComprador").value.trim() }); const nom = $("#cNombre").value.trim(), n = nubeCfg(); if (nubeActiva() && n.rol === "dueno" && nom && nom !== n.fincaNombre) { try { await (await remoto()).renombrar(n.fincaId, nom); await guardarNube({ fincaNombre: nom }); } catch (x) {} } toast("Datos de la finca guardados"); render(); };
   const mi = $("#mInstalar"); if (mi) mi.onclick = async () => { instalarEvt.prompt(); await instalarEvt.userChoice.catch(() => {}); instalarEvt = null; render(); };
   enlazarNube(el);
@@ -3011,6 +3013,18 @@ async function cambiarFinca() {
       } catch (e) { toast("No se pudo crear: " + e.message); }
     };
   });
+}
+
+async function buscarActualizacion() {
+  if (navigator.onLine === false) return toast("Necesita señal para buscar la actualización");
+  try {
+    toast("Buscando…");
+    const reg = await navigator.serviceWorker.getRegistration(); if (!reg) return toast("No se pudo revisar en este celular");
+    await reg.update();
+    for (let i = 0; i < 40 && reg.installing; i++) await new Promise((r) => setTimeout(r, 250)); // esperar a que termine de bajar
+    if (reg.waiting) { toast("Instalando la versión nueva…"); reg.waiting.postMessage("ACTUALIZAR"); setTimeout(() => location.reload(), 3000); }
+    else toast(`Ya tiene la última versión (${APP_VERSION})`);
+  } catch (e) { toast("No se pudo revisar: " + (e.message || e)); }
 }
 
 /* ---------- gastos repartidos en el tiempo ---------- */
